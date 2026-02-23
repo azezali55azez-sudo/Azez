@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المحاسب الذكي - الإصدار الشامل</title>
+    <style>
+        :root { --primary: #3498db; --success: #2ecc71; --danger: #e74c3c; --dark: #2c3e50; --bg: #f8f9fa; --whatsapp: #25d366; --purple: #8e44ad; --cloud: #673ab7; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 10px; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 15px; }
+        .hidden { display: none !important; }
+        
+        #loginScreen { height: 90vh; display: flex; align-items: center; justify-content: center; }
+        .login-card { width: 100%; max-width: 350px; text-align: center; }
+
+        /* منطقة السحابة الجديدة */
+        .cloud-zone { position: absolute; left: 15px; top: 15px; display: flex; gap: 10px; }
+        .btn-cloud-toggle { background: var(--cloud); color: white; border: none; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        
+        /* نافذة المزامنة */
+        #syncOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+        .sync-popup { width: 90%; max-width: 320px; background: white; padding: 20px; border-radius: 15px; text-align: center; }
+
+        .btn-reset-app { position: absolute; right: 15px; bottom: 15px; background: var(--danger); color: white; border-radius: 50%; width: 40px; height: 40px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 20px; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+
+        .currency-container { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .box { padding: 15px; border-radius: 10px; text-align: center; color: white; }
+        .usd-box { background: #27ae60; border-bottom: 5px solid #1e8449; }
+        .iqd-box { background: #8e44ad; border-bottom: 5px solid #71368a; }
+
+        .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .menu-item { padding: 20px 10px; background: white; border-radius: 12px; text-align: center; cursor: pointer; font-weight: bold; border: 1px solid #ddd; font-size: 14px; transition: 0.2s; }
+        .menu-item:active { background: #eee; transform: scale(0.98); }
+        
+        input, select { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        .btn-save { background: var(--success); color: white; }
+        .btn-back { background: var(--dark); color: white; }
+        .btn-share { background: var(--whatsapp); color: white; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 5px; }
+        .btn-settle { background: var(--danger); color: white; }
+        
+        .search-container { position: relative; }
+        .suggestions { position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid #ddd; z-index: 1000; max-height: 150px; overflow-y: auto; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .suggest-item { padding: 12px; border-bottom: 1px solid #eee; cursor: pointer; text-align: right; }
+
+        .client-info { background: #e8f4fd; padding: 10px; border-radius: 8px; display: flex; justify-content: space-around; margin: 10px 0; font-weight: bold; font-size: 12px; }
+        .live-preview { background: #fff3cd; padding: 10px; border-radius: 8px; text-align: center; margin-top: 5px; font-size: 14px; border: 1px dashed #ffc107; }
+        
+        .log-item { background: white; padding: 10px; border-radius: 8px; margin-bottom: 8px; border-right: 5px solid var(--primary); font-size: 13px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); position: relative; }
+        .log-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; padding-left: 70px; }
+
+        .action-btns { position: absolute; left: 8px; top: 8px; display: flex; gap: 5px; }
+        .btn-icon { padding: 4px 6px; border-radius: 4px; cursor: pointer; font-size: 12px; color: white; }
+        .btn-edit { background: #f1c40f; }
+        .btn-del { background: #e74c3c; }
+
+        .filter-box { display: flex; gap: 5px; align-items: center; margin-bottom: 10px; }
+        .btn-clear { width: auto; background: #95a5a6; color: white; padding: 8px; margin: 0; }
+        
+        .client-balance-tag { font-size: 11px; display: flex; gap: 5px; margin-top: 4px; }
+        .tag-usd { color: #27ae60; font-weight: bold; }
+        .tag-iqd { color: #8e44ad; font-weight: bold; }
+
+        .user-badge { padding: 2px 8px; border-radius: 20px; font-size: 10px; background: #eee; }
+        .admin-badge { background: #fce4ec; color: #d81b60; }
+    </style>
+</head>
+<body>
+
+    <div id="syncOverlay" class="hidden">
+        <div class="sync-popup">
+            <h3 style="color: var(--cloud);">☁️ المزامنة السحابية</h3>
+            <input type="email" id="cloudEmail" placeholder="أدخل البريد الإلكتروني">
+            <button class="btn-save" style="background: var(--cloud);" onclick="cloudAction('save')">💾 حفظ البيانات للسحابة</button>
+            <button class="btn-save" style="background: #e67e22;" onclick="cloudAction('restore')">📥 استعادة البيانات من السحابة</button>
+            <button class="btn-back" onclick="toggleSyncPopup()">إلغاء</button>
+            <p id="syncStatus" style="font-size: 12px; margin-top: 10px; font-weight: bold;"></p>
+        </div>
+    </div>
+
+    <div id="loginScreen">
+        <div class="card login-card">
+            <h2 style="color: var(--primary);">تسجيل الدخول</h2>
+            <p style="font-size: 12px; color: gray;">المحاسب الذكي - الإصدار الآمن</p>
+            <input type="text" id="loginUser" placeholder="اسم المستخدم">
+            <input type="password" id="loginPass" placeholder="كلمة المرور">
+            <button class="btn-save" onclick="checkLogin()">دخول</button>
+            <p id="loginError" style="color: red; font-size: 12px; margin-top: 10px;" class="hidden">بيانات الدخول غير صحيحة!</p>
+        </div>
+    </div>
+
+    <div id="appContent" class="hidden">
+        
+        <div id="mainScreen">
+            <div class="card" style="text-align: center; background: var(--primary); color: white; padding: 10px; position: relative;">
+                <div class="cloud-zone">
+                    <button class="btn-cloud-toggle" onclick="toggleSyncPopup()">☁️ السحابة</button>
+                </div>
+                <h3>المحاسب الذكي 🧠</h3>
+                <button onclick="logout()" style="width: auto; padding: 2px 10px; background: rgba(0,0,0,0.2); color: white; font-size: 10px; border-radius: 5px; position: absolute; right: 10px; top: 15px;">خروج</button>
+            </div>
+            
+            <div class="currency-container">
+                <div class="box usd-box"><small>إجمالي الدولار ($)</small><h2 id="mainUSD">0</h2></div>
+                <div class="box iqd-box"><small>إجمالي الدينار (د.ع)</small><h2 id="mainIQD">0</h2></div>
+            </div>
+            <div class="menu-grid">
+                <div class="menu-item" onclick="navTo('customerScreen')">👥 <br> الزبائن</div>
+                <div class="menu-item" onclick="navTo('actionScreen')">💸 <br> إضافة حركة</div>
+                <div class="menu-item" onclick="navTo('singleReportScreen')" style="background: #fff3cd; border-color: #ffc107;">🔍 <br> كشف حساب</div>
+                <div class="menu-item" onclick="navTo('logScreen')">📜 <br> السجل العام</div>
+                <div class="menu-item" onclick="navTo('userScreen')" style="grid-column: span 2; background: #e8f4fd; color: var(--primary);">👤 إدارة المستخدمين</div>
+            </div>
+            <button class="btn-reset-app" onclick="resetFullApp()" title="تصفير البرنامج">⚠️</button>
+        </div>
+
+        <div id="userScreen" class="hidden">
+            <div class="card">
+                <h3>👤 إضافة مستخدم جديد</h3>
+                <input type="text" id="uName" placeholder="اسم المستخدم">
+                <input type="password" id="uPass" placeholder="كلمة المرور">
+                <select id="uRole">
+                    <option value="user">مستخدم عادي</option>
+                    <option value="admin">مدير نظام</option>
+                </select>
+                <button class="btn-save" style="background: var(--purple);" onclick="addUser()">إضافة مستخدم</button>
+            </div>
+            <div id="userList"></div>
+            <button class="btn-back" onclick="navTo('mainScreen')">رجوع</button>
+        </div>
+
+        <div id="customerScreen" class="hidden">
+            <div class="card">
+                <h3>إضافة زبون جديد</h3>
+                <input type="text" id="cName" placeholder="اسم السيد">
+                <input type="tel" id="cPhone" placeholder="الهاتف">
+                <input type="text" id="cAddress" placeholder="العنوان">
+                <button class="btn-save" onclick="addCustomer()">حفظ</button>
+            </div>
+            <div id="customerList"></div>
+            <button class="btn-back" onclick="navTo('mainScreen')">رجوع</button>
+        </div>
+
+        <div id="singleReportScreen" class="hidden">
+            <div class="card">
+                <h3>🔍 كشف حساب زبون</h3>
+                <div class="search-container">
+                    <input type="text" id="searchReportName" placeholder="ابحث عن اسم الزبون..." oninput="handleSearch(this.value, 'sugBoxReport', true)">
+                    <div id="sugBoxReport" class="suggestions hidden"></div>
+                </div>
+            </div>
+            <div id="reportDetailArea" class="hidden">
+                <div class="card" style="background: var(--dark); color: white;">
+                    <h3 id="reportTitle">اسم الزبون</h3>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                        <span>دولار: <b id="repUSD">0</b></span>
+                        <span>دينار: <b id="repIQD">0</b></span>
+                    </div>
+                    <button class="btn-share" onclick="shareViaWhatsApp()">ارسال كشف عبر واتساب 📲</button>
+                    <button class="btn-settle" onclick="settleAndRemoveClient()">تصفية وحذف الحساب 🧹</button>
+                </div>
+                <div id="clientLogsContainer"></div>
+            </div>
+            <button class="btn-back" onclick="navTo('mainScreen')">رجوع</button>
+        </div>
+
+        <div id="actionScreen" class="hidden">
+            <div class="card">
+                <h3 id="actionTitle">💸 حركة مالية جديدة</h3>
+                <div class="search-container">
+                    <input type="text" id="searchName" placeholder="ابحث عن اسم الزبون..." oninput="handleSearch(this.value, 'sugBox', false)">
+                    <div id="sugBox" class="suggestions hidden"></div>
+                </div>
+                <div class="client-info">
+                    <span>رصيده ($): <span id="viewUSD">0</span></span>
+                    <span>رصيده (د): <span id="viewIQD">0</span></span>
+                </div>
+                <input type="text" id="aDate" readonly>
+                <select id="aType" onchange="liveUpdate()"><option value="">-- نوع الإدخال --</option><option value="out">لنا (الخارج)</option><option value="in">علينا (الداخل)</option></select>
+                <select id="aCurr" onchange="liveUpdate()"><option value="">-- العملة --</option><option value="USD">دولار ($)</option><option value="IQD">دينار (د.ع)</option></select>
+                <input type="number" id="aAmount" placeholder="المبلغ" oninput="liveUpdate()">
+                <input type="number" id="aComm" placeholder="العمولة" oninput="liveUpdate()">
+                <div id="livePreviewBox" class="live-preview hidden">الإجمالي المتوقع: <b id="newBalanceText">0</b></div>
+                <input type="text" id="aBen" placeholder="المستفيد">
+                <input type="text" id="aStatus" placeholder="الحالة">
+                <button class="btn-save" onclick="processTransaction()">حفظ العملية</button>
+            </div>
+            <button class="btn-back" onclick="navTo('mainScreen')">رجوع</button>
+        </div>
+
+        <div id="logScreen" class="hidden">
+            <div class="card">
+                <h3>📜 سجل العمليات العام</h3>
+                <div class="filter-box">
+                    <input type="date" id="filterDateGeneral" onchange="filterGeneralLogs()">
+                    <button class="btn-clear" onclick="clearFilter('general')">X</button>
+                </div>
+            </div>
+            <div id="logsContainer"></div>
+            <button class="btn-back" onclick="navTo('mainScreen')">رجوع</button>
+        </div>
+
+    </div>
+
+    <script>
+        let clients = JSON.parse(localStorage.getItem('smart_acc_clients')) || [];
+        let logs = JSON.parse(localStorage.getItem('smart_acc_logs')) || [];
+        let users = JSON.parse(localStorage.getItem('smart_acc_users')) || [{name: 'admin', pass: '123', role: 'admin'}];
+        let currentClient = null;
+        let activeClientForReport = null;
+
+        // وظائف السحابة
+        function toggleSyncPopup() {
+            document.getElementById('syncOverlay').classList.toggle('hidden');
+            document.getElementById('syncStatus').innerText = '';
+        }
+
+        async function cloudAction(mode) {
+            const email = document.getElementById('cloudEmail').value;
+            if(!email || !email.includes('@')) return alert("يرجى إدخال إيميل صحيح");
+            
+            const status = document.getElementById('syncStatus');
+            status.style.color = "blue";
+            status.innerText = "جاري الاتصال بالسحابة...";
+
+            const userId = btoa(email); // تحويل الإيميل لمعرف بسيط
+            const dbUrl = `https://smart-acc-default-rtdb.firebaseio.com/backups/${userId}.json`;
+
+            try {
+                if(mode === 'save') {
+                    const data = { clients, logs, users, date: new Date().toISOString() };
+                    await fetch(dbUrl, { method: 'PUT', body: JSON.stringify(data) });
+                    status.style.color = "green";
+                    status.innerText = "✅ تم حفظ النسخة في السحابة بنجاح!";
+                } else {
+                    const response = await fetch(dbUrl);
+                    const data = await response.json();
+                    if(data) {
+                        clients = data.clients; logs = data.logs; users = data.users;
+                        saveData();
+                        status.style.color = "green";
+                        status.innerText = "✅ تمت استعادة البيانات! جاري إعادة التحميل...";
+                        setTimeout(() => location.reload(), 2000);
+                    } else {
+                        status.style.color = "red";
+                        status.innerText = "❌ لم يتم العثور على بيانات لهذا الإيميل!";
+                    }
+                }
+            } catch (e) {
+                status.style.color = "red";
+                status.innerText = "❌ خطأ في الاتصال بالسحابة!";
+            }
+        }
+
+        function checkLogin() {
+            const user = document.getElementById('loginUser').value;
+            const pass = document.getElementById('loginPass').value;
+            const found = users.find(u => u.name === user && u.pass === pass);
+            if (found) {
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('appContent').classList.remove('hidden');
+                updateMainBalances();
+            } else {
+                const err = document.getElementById('loginError');
+                err.classList.remove('hidden');
+                setTimeout(() => err.classList.add('hidden'), 3000);
+            }
+        }
+
+        function logout() { location.reload(); }
+
+        function navTo(id) {
+            document.querySelectorAll('#appContent > div').forEach(d => d.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            if(id === 'actionScreen') {
+                document.getElementById('aDate').value = new Date().toLocaleDateString('en-GB');
+                resetActionFields();
+            }
+            if(id === 'logScreen') renderLogs(logs, 'logsContainer');
+            if(id === 'customerScreen') updateCustomerList();
+            if(id === 'userScreen') renderUserList();
+            if(id === 'mainScreen') updateMainBalances();
+        }
+
+        function saveData() {
+            localStorage.setItem('smart_acc_clients', JSON.stringify(clients));
+            localStorage.setItem('smart_acc_logs', JSON.stringify(logs));
+            localStorage.setItem('smart_acc_users', JSON.stringify(users));
+        }
+
+        function addUser() {
+            const name = document.getElementById('uName').value.trim();
+            const pass = document.getElementById('uPass').value;
+            const role = document.getElementById('uRole').value;
+            if(!name || !pass) return alert("املاً كافة الحقول");
+            users.push({ name, pass, role });
+            saveData(); renderUserList();
+            document.getElementById('uName').value = ''; document.getElementById('uPass').value = '';
+        }
+
+        function renderUserList() {
+            const list = document.getElementById('userList');
+            list.innerHTML = users.map((u, i) => `
+                <div class="card" style="margin-bottom:5px; padding:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <span><b>${u.name}</b> <span class="user-badge ${u.role==='admin'?'admin-badge':''}">${u.role==='admin'?'مدير':'موظف'}</span></span>
+                    ${i !== 0 ? `<button onclick="delUser(${i})" style="background:var(--danger); color:white; border:none; padding:5px 10px; border-radius:5px; width:auto;">حذف</button>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function delUser(i) { if(confirm("حذف المستخدم؟")) { users.splice(i,1); saveData(); renderUserList(); } }
+
+        function addCustomer() {
+            const name = document.getElementById('cName').value.trim();
+            if(!name) return;
+            clients.push({ name, phone: document.getElementById('cPhone').value, address: document.getElementById('cAddress').value, usd: 0, iqd: 0 });
+            saveData(); updateCustomerList();
+            document.getElementById('cName').value = ''; 
+        }
+
+        function updateCustomerList() {
+            const list = document.getElementById('customerList');
+            list.innerHTML = clients.map((c, i) => `
+                <div class="card" style="margin-bottom:5px; padding:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <span><b>${c.name}</b></span>
+                        <div class="client-balance-tag">
+                            <span class="tag-usd">${c.usd.toLocaleString()} $</span>
+                            <span class="tag-iqd">${c.iqd.toLocaleString()} د.ع</span>
+                        </div>
+                    </div>
+                    ${(c.usd == 0 && c.iqd == 0) ? `<button onclick="delClient(${i})" style="background:red; color:white; border:none; border-radius:5px; padding:5px 10px; width:auto;">حذف</button>` : `<span style="font-size:11px; color:gray;">(نشط)</span>`}
+                </div>
+            `).join('');
+        }
+
+        function deleteLog(id) {
+            const idx = logs.findIndex(l => l.id === id);
+            const log = logs[idx];
+            const client = clients.find(c => c.name === log.name);
+            if (client && (client.usd !== 0 || client.iqd !== 0)) {
+                return alert(`لا يمكن حذف الحركة لزبون رصيده غير مصفر.\nالرصيد الحالي: (${client.usd}$ / ${client.iqd} د.ع)`);
+            }
+            if(!confirm("حذف هذه الحركة؟")) return;
+            logs.splice(idx, 1); 
+            saveData(); 
+            renderLogs(logs, 'logsContainer');
+            if(activeClientForReport && activeClientForReport.name === log.name) {
+                showClientReport(activeClientForReport);
+            }
+        }
+
+        function processTransaction() {
+            const amount = parseFloat(document.getElementById('aAmount').value) || 0;
+            const comm = parseFloat(document.getElementById('aComm').value) || 0;
+            const type = document.getElementById('aType').value;
+            const curr = document.getElementById('aCurr').value;
+            if(!currentClient || !type || !curr || amount <= 0) return alert("اكمل البيانات");
+            const total = amount + comm;
+            if(curr === 'USD') currentClient.usd += (type === 'out' ? total : -total);
+            else currentClient.iqd += (type === 'out' ? total : -total);
+            logs.unshift({ id: Date.now(), date: document.getElementById('aDate').value, name: currentClient.name, type: type === 'out' ? 'لنا' : 'علينا', amount, comm, curr, ben: document.getElementById('aBen').value, status: document.getElementById('aStatus').value });
+            saveData(); resetActionFields();
+            alert("تم الحفظ"); navTo('mainScreen');
+        }
+
+        function handleSearch(val, boxId, isReport) {
+            const box = document.getElementById(boxId);
+            if(!val) { box.classList.add('hidden'); return; }
+            box.innerHTML = '';
+            const matches = clients.filter(c => c.name.includes(val));
+            matches.forEach(c => {
+                const div = document.createElement('div');
+                div.className = 'suggest-item';
+                div.innerText = c.name;
+                div.onclick = () => {
+                    if(isReport) { activeClientForReport = c; showClientReport(c); }
+                    else selectForAction(c);
+                    box.classList.add('hidden');
+                };
+                box.appendChild(div);
+            });
+            box.classList.remove('hidden');
+        }
+
+        function selectForAction(c) {
+            document.getElementById('searchName').value = c.name;
+            currentClient = c;
+            document.getElementById('viewUSD').innerText = c.usd.toLocaleString();
+            document.getElementById('viewIQD').innerText = c.iqd.toLocaleString();
+            liveUpdate();
+        }
+
+        function showClientReport(c) {
+            document.getElementById('searchReportName').value = c.name;
+            document.getElementById('reportDetailArea').classList.remove('hidden');
+            document.getElementById('reportTitle').innerText = c.name;
+            document.getElementById('repUSD').innerText = c.usd.toLocaleString();
+            document.getElementById('repIQD').innerText = c.iqd.toLocaleString();
+            renderLogs(logs.filter(l => l.name === c.name), 'clientLogsContainer');
+        }
+
+        function renderLogs(data, containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = data.length ? data.map(l => `
+                <div class="log-item" style="border-right-color: ${l.type === 'لنا' ? '#2ecc71' : '#e74c3c'}">
+                    <div class="action-btns">
+                        <span class="btn-icon btn-edit" onclick="editLog(${l.id})">✏️</span>
+                        <span class="btn-icon btn-del" onclick="deleteLog(${l.id})">🗑️</span>
+                    </div>
+                    <div class="log-header"><span>${l.name}</span> <span>${l.date}</span></div>
+                    <div>${l.type} | المجموع: <b>${(l.amount + l.comm).toLocaleString()} ${l.curr}</b></div>
+                </div>
+            `).join('') : '<p style="text-align:center; padding:20px;">لا يوجد سجلات</p>';
+        }
+
+        function settleAndRemoveClient() {
+            if(!activeClientForReport) return;
+            if(confirm(`هل أنت متأكد من تسوية حساب ${activeClientForReport.name} وحذفه نهائياً؟\nسيتم حذف كافة سجلاته.`)) {
+                logs = logs.filter(l => l.name !== activeClientForReport.name);
+                clients = clients.filter(c => c.name !== activeClientForReport.name);
+                saveData();
+                alert("تمت التسوية والحذف بنجاح");
+                document.getElementById('reportDetailArea').classList.add('hidden');
+                document.getElementById('searchReportName').value = '';
+                updateMainBalances();
+            }
+        }
+
+        function resetFullApp() {
+            const pass = prompt("أدخل كلمة مرور التصفير للمتابعة:");
+            if(pass === "07518337398") {
+                if(confirm("تحذير! سيتم حذف كافة البيانات والزبائن والسجلات. هل أنت متأكد؟")) {
+                    localStorage.clear();
+                    alert("تم تصفير البرنامج بالكامل.");
+                    location.reload();
+                }
+            }
+        }
+
+        function editLog(id) {
+            const idx = logs.findIndex(l => l.id === id);
+            const log = logs[idx];
+            const client = clients.find(c => c.name === log.name);
+            if(!client) return;
+            const total = log.amount + log.comm;
+            if(log.curr === 'USD') client.usd -= (log.type === 'لنا' ? total : -total);
+            else client.iqd -= (log.type === 'لنا' ? total : -total);
+            navTo('actionScreen');
+            document.getElementById('searchName').value = log.name;
+            currentClient = client;
+            document.getElementById('aAmount').value = log.amount;
+            document.getElementById('aComm').value = log.comm;
+            document.getElementById('aType').value = log.type === 'لنا' ? 'out' : 'in';
+            document.getElementById('aCurr').value = log.curr;
+            logs.splice(idx, 1); saveData();
+        }
+
+        function liveUpdate() {
+            const amount = parseFloat(document.getElementById('aAmount').value) || 0;
+            const comm = parseFloat(document.getElementById('aComm').value) || 0;
+            const type = document.getElementById('aType').value;
+            const curr = document.getElementById('aCurr').value;
+            if (!currentClient || !type || !curr) return;
+            document.getElementById('livePreviewBox').classList.remove('hidden');
+            let currentVal = (curr === 'USD') ? currentClient.usd : currentClient.iqd;
+            let newVal = (type === 'out') ? (currentVal + (amount + comm)) : (currentVal - (amount + comm));
+            document.getElementById('newBalanceText').innerText = newVal.toLocaleString();
+        }
+
+        function updateMainBalances() {
+            document.getElementById('mainUSD').innerText = clients.reduce((s, c) => s + c.usd, 0).toLocaleString();
+            document.getElementById('mainIQD').innerText = clients.reduce((s, c) => s + c.iqd, 0).toLocaleString();
+        }
+
+        function resetActionFields() {
+            document.getElementById('searchName').value = '';
+            document.getElementById('aAmount').value = ''; document.getElementById('aComm').value = '';
+            document.getElementById('livePreviewBox').classList.add('hidden');
+            currentClient = null;
+        }
+
+        function delClient(i) { if(confirm("حذف الزبون؟")) { clients.splice(i, 1); saveData(); updateCustomerList(); updateMainBalances(); } }
+
+        function shareViaWhatsApp() {
+            if (!activeClientForReport) return;
+            let msg = `*كشف حساب: ${activeClientForReport.name}*\nالرصيد: ${activeClientForReport.usd}$ و ${activeClientForReport.iqd} دينار`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        function filterGeneralLogs() {
+            const val = document.getElementById('filterDateGeneral').value;
+            if(!val) return renderLogs(logs, 'logsContainer');
+            const fDate = new Date(val).toLocaleDateString('en-GB');
+            renderLogs(logs.filter(l => l.date === fDate), 'logsContainer');
+        }
+        function clearFilter() { document.getElementById('filterDateGeneral').value = ''; renderLogs(logs, 'logsContainer'); }
+    </script>
+</body>
+</html>
